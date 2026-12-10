@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>美食地图 Food Map</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#ff6b35" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="美食地图" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="icon" href="icons/icon-192.png" type="image/png" />
+
+<style>
+  :root{
+    --primary:#ff6b35;
+    --primary-dark:#e85a2a;
+    --bg:#fff6ef;
+    --card:#ffffff;
+    --text:#2b2320;
+    --muted:#8a7f78;
+    --border:#f0e3d8;
+    --shadow:0 4px 16px rgba(43,35,32,0.12);
+    --radius:16px;
+    --safe-top:env(safe-area-inset-top,0px);
+    --safe-bottom:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0;height:100%;width:100%;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Helvetica,Arial,"Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--text);overflow:hidden;
+  }
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;}
+
+  /* ---------- Top bar ---------- */
+  header{
+    position:relative;z-index:30;
+    padding:calc(10px + var(--safe-top)) 14px 10px;
+    background:linear-gradient(180deg,var(--primary),var(--primary-dark));
+    color:#fff;display:flex;align-items:center;gap:10px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.15);
+  }
+  header h1{font-size:17px;margin:0;flex:1;font-weight:600;letter-spacing:.5px;}
+  header .icon-btn{
+    width:36px;height:36px;border:none;border-radius:50%;
+    background:rgba(255,255,255,0.18);color:#fff;font-size:18px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  header .icon-btn:active{background:rgba(255,255,255,0.32);}
+
+  /* ---------- Search + filters overlay ---------- */
+  .search-wrap{
+    position:absolute;top:calc(56px + var(--safe-top));left:10px;right:10px;z-index:25;
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .search-box{
+    background:#fff;border-radius:999px;box-shadow:var(--shadow);
+    display:flex;align-items:center;padding:0 14px;height:44px;
+  }
+  .search-box input{
+    flex:1;border:none;outline:none;font-size:15px;background:transparent;color:var(--text);
+  }
+  .search-box .s-icon{color:var(--muted);margin-right:8px;font-size:16px;}
+  .search-box .clear-btn{color:var(--muted);font-size:14px;cursor:pointer;padding:4px;display:none;}
+
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none;}
+  .chips::-webkit-scrollbar{display:none;}
+  .chip{
+    flex:none;padding:7px 14px;border-radius:999px;background:#fff;color:var(--text);
+    font-size:13px;box-shadow:var(--shadow);white-space:nowrap;cursor:pointer;border:1px solid transparent;
+  }
+  .chip.active{background:var(--primary);color:#fff;}
+
+  .suggest-list{
+    background:#fff;border-radius:14px;box-shadow:var(--shadow);max-height:46vh;overflow-y:auto;
+  }
+  .suggest-item{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:2px;cursor:pointer;}
+  .suggest-item:last-child{border-bottom:none;}
+  .suggest-item .name{font-size:14px;font-weight:600;}
+  .suggest-item .addr{font-size:12px;color:var(--muted);}
+  .suggest-empty{padding:16px;text-align:center;color:var(--muted);font-size:13px;}
+
+  /* ---------- Map ---------- */
+  #map-container{position:relative;flex:1;min-height:0;background:#eae2da;}
+  #map{position:absolute;inset:0;}
+  .amap-marker-label{
+    background:#fff;border:1px solid var(--border);border-radius:8px;padding:2px 6px;
+    font-size:12px;color:var(--text);box-shadow:0 2px 6px rgba(0,0,0,.1);white-space:nowrap;
+  }
+
+  #setup-banner{
+    position:absolute;left:10px;right:10px;bottom:16px;z-index:20;
+    background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:14px;
+    display:flex;flex-direction:column;gap:8px;
+  }
+  #setup-banner h3{margin:0;font-size:14px;}
+  #setup-banner p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5;}
+  #setup-banner button{
+    align-self:flex-start;background:var(--primary);color:#fff;border:none;border-radius:999px;
+    padding:8px 16px;font-size:13px;cursor:pointer;
+  }
+
+  /* locate / pick-mode floating controls */
+  .map-fab-col{position:absolute;right:12px;z-index:20;display:flex;flex-direction:column;gap:10px;}
+  .map-fab-col.top{top:14px;}
+  .round-btn{
+    width:42px;height:42px;border-radius:50%;background:#fff;box-shadow:var(--shadow);
+    border:none;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;color:var(--text);
+  }
+  .round-btn:active{background:#f3ece6;}
+
+  #pick-banner{
+    position:absolute;top:0;left:0;right:0;z-index:22;background:rgba(43,35,32,.88);color:#fff;
+    padding:10px 14px;font-size:13px;display:none;align-items:center;justify-content:space-between;gap:10px;
+  }
+  #pick-banner button{background:#fff;color:var(--text);border:none;border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;}
+  #pick-center-dot{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-100%);z-index:21;display:none;
+    font-size:30px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35));pointer-events:none;
+  }
+
+  /* ---------- Bottom sheet ---------- */
+  #sheet{
+    position:relative;z-index:28;background:var(--card);border-radius:20px 20px 0 0;
+    box-shadow:0 -4px 20px rgba(0,0,0,.12);
+    touch-action:none;
+    display:flex;flex-direction:column;
+    transform:translateY(calc(100% - 92px - var(--safe-bottom)));
+    transition:transform .25s cubic-bezier(.22,.9,.4,1);
+    max-height:78vh;
+  }
+  #sheet.expanded{transform:translateY(0);}
+  #sheet .handle-area{padding:10px 16px 6px;cursor:grab;flex:none;}
+  #sheet .handle-bar{width:38px;height:4px;background:#e2d6ca;border-radius:3px;margin:0 auto 8px;}
+  #sheet .sheet-title{display:flex;align-items:center;justify-content:space-between;}
+  #sheet .sheet-title h2{font-size:15px;margin:0;}
+  #sheet .sheet-title span{font-size:12.5px;color:var(--muted);}
+  #sheet-list{overflow-y:auto;padding:4px 14px calc(14px + var(--safe-bottom));flex:1;}
+
+  .spot-card{
+    display:flex;gap:10px;padding:10px;border:1px solid var(--border);border-radius:14px;margin-bottom:10px;background:#fffdfb;
+  }
+  .spot-thumb{
+    width:54px;height:54px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;
+    font-size:24px;color:#fff;
+  }
+  .spot-body{flex:1;min-width:0;}
+  .spot-body .row1{display:flex;justify-content:space-between;align-items:center;gap:6px;}
+  .spot-body .sname{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .spot-body .stars{font-size:12px;color:#f2a93b;flex:none;}
+  .spot-body .saddr{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .spot-body .snote{font-size:12px;color:#7a6f68;margin-top:3px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;}
+  .spot-actions{display:flex;flex-direction:column;gap:6px;flex:none;}
+  .spot-actions button{
+    border:none;background:transparent;color:var(--muted);font-size:16px;cursor:pointer;padding:2px 4px;
+  }
+  .empty-state{text-align:center;color:var(--muted);padding:40px 10px;font-size:13.5px;line-height:1.7;}
+  .empty-state .big{font-size:40px;display:block;margin-bottom:6px;}
+
+  /* ---------- Modals ---------- */
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:none;align-items:flex-end;justify-content:center;
+  }
+  .modal-mask.show{display:flex;}
+  .modal-box{
+    background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;max-height:88vh;
+    display:flex;flex-direction:column;overflow:hidden;
+    padding-bottom:var(--safe-bottom);
+  }
+  .modal-mask.center{align-items:center;}
+  .modal-mask.center .modal-box{border-radius:18px;max-width:92%;max-height:82vh;}
+  .modal-head{
+    display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--border);flex:none;
+  }
+  .modal-head h3{margin:0;font-size:16px;}
+  .modal-head button{border:none;background:none;font-size:20px;color:var(--muted);cursor:pointer;}
+  .modal-body{padding:16px 18px;overflow-y:auto;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;}
+  .field input[type=text],.field input[type=url],.field textarea,.field select{
+    width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:14px;
+    background:#fdfaf7;color:var(--text);font-family:inherit;
+  }
+  .field textarea{resize:vertical;min-height:64px;}
+  .cat-grid{display:flex;flex-wrap:wrap;gap:8px;}
+  .cat-grid .cat-opt{
+    padding:7px 13px;border-radius:999px;border:1px solid var(--border);font-size:13px;cursor:pointer;background:#fff;
+  }
+  .cat-grid .cat-opt.active{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .star-pick{font-size:26px;letter-spacing:4px;color:#e4d9cd;cursor:pointer;user-select:none;}
+  .star-pick .on{color:#f2a93b;}
+  .modal-foot{padding:12px 18px;border-top:1px solid var(--border);flex:none;display:flex;gap:10px;}
+  .btn{flex:1;border:none;border-radius:12px;padding:12px;font-size:15px;cursor:pointer;font-weight:600;}
+  .btn.primary{background:var(--primary);color:#fff;}
+  .btn.ghost{background:#f3ece6;color:var(--text);}
+  .btn.danger{background:#fdeceb;color:#d8473a;}
+
+  .hint{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5;}
+  a.link{color:var(--primary);text-decoration:none;}
+
+  /* ---------- iOS "添加到主屏幕" 引导条 ---------- */
+  #ios-install-banner{
+    position:fixed;left:10px;right:10px;bottom:calc(14px + var(--safe-bottom));z-index:70;
+    background:#2b2320;color:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.3);
+    padding:14px 16px;display:none;gap:10px;align-items:flex-start;
+  }
+  #ios-install-banner.show{display:flex;}
+  #ios-install-banner .ios-icon{font-size:22px;flex:none;line-height:1;}
+  #ios-install-banner .ios-body{flex:1;font-size:13px;line-height:1.6;}
+  #ios-install-banner .ios-body b{color:#ffd199;}
+  #ios-install-banner .ios-close{
+    flex:none;background:none;border:none;color:rgba(255,255,255,.6);font-size:16px;cursor:pointer;padding:2px 4px;
+  }
+  #ios-install-banner .ios-share-ico{
+    display:inline-block;width:15px;height:15px;vertical-align:-2px;
+  }
+
+  #toast{
+    position:fixed;left:50%;bottom:calc(110px + var(--safe-bottom));transform:translateX(-50%) translateY(20px);
+    background:rgba(43,35,32,.92);color:#fff;padding:9px 18px;border-radius:999px;font-size:13px;
+    z-index:80;opacity:0;pointer-events:none;transition:all .25s ease;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  ::-webkit-scrollbar{width:4px;height:4px;}
+  ::-webkit-scrollbar-thumb{background:#e2d6ca;border-radius:4px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <h1>🍜 美食地图</h1>
+    <button class="icon-btn" id="btn-settings" title="地图设置">⚙️</button>
+  </header>
+
+  <div id="map-container">
+    <div id="map"></div>
+
+    <div class="search-wrap">
+      <div class="search-box">
+        <span class="s-icon">🔍</span>
+        <input id="search-input" type="text" placeholder="搜索美食、店铺或地址" autocomplete="off" />
+        <span class="clear-btn" id="search-clear">✕</span>
+      </div>
+      <div class="chips" id="chip-list"></div>
+      <div class="suggest-list" id="suggest-list" style="display:none;"></div>
+    </div>
+
+    <div id="pick-banner">
+      <span>将地图移动到目标位置，点击右侧 ✓ 确认</span>
+      <div style="display:flex;gap:8px;">
+        <button id="pick-cancel">取消</button>
+        <button id="pick-confirm" style="background:var(--primary);color:#fff;">✓ 确认</button>
+      </div>
+    </div>
+    <div id="pick-center-dot">📍</div>
+
+    <div class="map-fab-col top">
+      <button class="round-btn" id="btn-locate" title="定位到我">🧭</button>
+    </div>
+    <div class="map-fab-col" style="bottom:106px;">
+      <button class="round-btn" id="btn-add" style="background:var(--primary);color:#fff;font-size:22px;" title="添加美食点">＋</button>
+    </div>
+
+    <div id="setup-banner" style="display:none;">
+      <h3>需要配置地图密钥才能显示地图</h3>
+      <p>请前往 <span style="color:var(--primary)">高德开放平台</span> 申请 Web端(JS API) Key 与安全密钥，然后点击右上角 ⚙️ 填入。未配置地图时，仍可浏览和管理你收藏的美食点列表。</p>
+      <button id="btn-setup-open">立即配置</button>
+    </div>
+  </div>
+
+  <div id="sheet">
+    <div class="handle-area" id="sheet-handle">
+      <div class="handle-bar"></div>
+      <div class="sheet-title">
+        <h2>我的美食点</h2>
+        <span id="sheet-count">0 个地点</span>
+      </div>
+    </div>
+    <div id="sheet-list"></div>
+  </div>
+
+</div>
+
+<!-- 设置弹窗 -->
+<div class="modal-mask center" id="modal-settings">
+  <div class="modal-box">
+    <div class="modal-head"><h3>地图设置</h3><button data-close="modal-settings">✕</button></div>
+    <div class="modal-body">
+      <div class="field">
+        <label>地图服务商</label>
+        <select id="set-provider">
+          <option value="amap">高德地图 (推荐)</option>
+          <option value="baidu">百度地图</option>
+        </select>
+      </div>
+      <div id="amap-fields">
+        <div class="field">
+          <label>高德 Web端(JS API) Key</label>
+          <input type="text" id="set-amap-key" placeholder="在高德开放平台申请的 JS API Key" />
+        </div>
+        <div class="field">
+          <label>高德安全密钥 (securityJsCode)</label>
+          <input type="text" id="set-amap-sec" placeholder="2021年12月之后申请的 Key 需配套安全密钥" />
+          <p class="hint">申请地址：<a class="link" href="https://lbs.amap.com" target="_blank">lbs.amap.com</a> → 控制台 → 应用管理 → 创建 Web端(JS API) 类型的 Key</p>
+        </div>
+      </div>
+      <div id="baidu-fields" style="display:none;">
+        <div class="field">
+          <label>百度地图 AK</label>
+          <input type="text" id="set-baidu-ak" placeholder="在百度地图开放平台申请的浏览器端 AK" />
+          <p class="hint">申请地址：<a class="link" href="https://lbsyun.baidu.com" target="_blank">lbsyun.baidu.com</a>。选择此项后保存，刷新页面将改为加载百度地图 JS API。</p>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost" data-close="modal-settings">取消</button>
+      <button class="btn primary" id="btn-save-settings">保存并应用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新增/编辑美食点弹窗 -->
+<div class="modal-mask" id="modal-spot">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="spot-modal-title">添加美食点</h3><button data-close="modal-spot">✕</button></div>
+    <div class="modal-body">
+      <div class="field">
+        <label>名称</label>
+        <input type="text" id="spot-name" placeholder="例如：老张烤肉" />
+      </div>
+      <div class="field">
+        <label>分类</label>
+        <div class="cat-grid" id="spot-cat-grid"></div>
+      </div>
+      <div class="field">
+        <label>地址</label>
+        <input type="text" id="spot-addr" placeholder="点击地图选点后自动填入，也可手动修改" />
+      </div>
+      <div class="field">
+        <label>评分</label>
+        <div class="star-pick" id="spot-stars" data-value="5">★★★★★</div>
+      </div>
+      <div class="field">
+        <label>备注</label>
+        <textarea id="spot-note" placeholder="推荐菜、人均、停车信息等"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn danger" id="btn-delete-spot" style="display:none;">删除</button>
+      <button class="btn primary" id="btn-save-spot">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="ios-install-banner">
+  <div class="ios-icon">📲</div>
+  <div class="ios-body">
+    在 <b>Safari</b> 中打开此页 → 点击底部分享按钮
+    <svg class="ios-share-ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13"/><path d="M8 6l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>
+    → 选择 <b>“添加到主屏幕”</b>，即可像 App 一样打开使用、支持离线查看。
+  </div>
+  <button class="ios-close" id="ios-banner-close">✕</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   美食地图 PWA —— 纯 HTML / CSS / JS 实现，无任何前端框架
+   地图支持：高德地图 JS API (默认) / 百度地图 JS API
+   数据持久化：localStorage（离线也可查看/管理已保存的美食点）
+   ========================================================= */
+
+const STORAGE_SPOTS = "foodmap.spots.v1";
+const STORAGE_SETTINGS = "foodmap.settings.v1";
+
+const CATEGORIES = [
+  { key: "all",     label: "全部", emoji: "🍽️", color: "#8a7f78" },
+  { key: "snack",   label: "小吃", emoji: "🥟", color: "#ff8a3d" },
+  { key: "hotpot",  label: "火锅", emoji: "🍲", color: "#e8463c" },
+  { key: "bbq",     label: "烧烤", emoji: "🍢", color: "#b2562f" },
+  { key: "noodle",  label: "面食", emoji: "🍜", color: "#d98c2b" },
+  { key: "dessert", label: "甜品", emoji: "🍰", color: "#e0629a" },
+  { key: "cafe",    label: "咖啡饮品", emoji: "☕", color: "#6b4a3a" },
+  { key: "other",   label: "其他", emoji: "📍", color: "#5b8a72" },
+];
+
+function catMeta(key){ return CATEGORIES.find(c=>c.key===key) || CATEGORIES[CATEGORIES.length-1]; }
+
+// ---------- 本地存储 ----------
+function loadSpots(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_SPOTS)) || []; }
+  catch(e){ return []; }
+}
+function saveSpots(list){
+  localStorage.setItem(STORAGE_SPOTS, JSON.stringify(list));
+}
+function loadSettings(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_SETTINGS)) || {}; }
+  catch(e){ return {}; }
+}
+function saveSettings(s){
+  localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(s));
+}
+
+let state = {
+  spots: loadSpots(),
+  settings: loadSettings(),
+  activeCat: "all",
+  mapReady: false,
+  provider: null,
+  map: null,
+  markers: {},        // id -> marker instance
+  pickMode: false,
+  pickEditId: null,   // 若为编辑已存在的点，选点确认后要回填到该点
+  editingId: null,    // 当前表单正在编辑的 spot id（新增为 null）
+  pendingLngLat: null // 选点模式确认后得到的坐标
+};
+
+// ---------- Toast ----------
+let toastTimer=null;
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove("show"), 2200);
+}
+
+// =========================================================
+//  分类筛选 chips
+// =========================================================
+function renderChips(){
+  const wrap = document.getElementById("chip-list");
+  wrap.innerHTML = "";
+  CATEGORIES.forEach(c=>{
+    const d = document.createElement("div");
+    d.className = "chip" + (state.activeCat===c.key ? " active":"");
+    d.textContent = c.key==="all" ? c.label : `${c.emoji} ${c.label}`;
+    d.onclick = ()=>{ state.activeCat = c.key; renderChips(); renderMarkers(); renderSheetList(); };
+    wrap.appendChild(d);
+  });
+}
+
+function renderCatGrid(){
+  const wrap = document.getElementById("spot-cat-grid");
+  wrap.innerHTML = "";
+  CATEGORIES.filter(c=>c.key!=="all").forEach(c=>{
+    const d = document.createElement("div");
+    d.className = "cat-opt";
+    d.dataset.key = c.key;
+    d.textContent = `${c.emoji} ${c.label}`;
+    d.onclick = ()=>{
+      [...wrap.children].forEach(x=>x.classList.remove("active"));
+      d.classList.add("active");
+      wrap.dataset.selected = c.key;
+    };
+    wrap.appendChild(d);
+  });
+}
+
+// =========================================================
+//  Bottom sheet 拖拽
+// =========================================================
+function initSheetDrag(){
+  const sheet = document.getElementById("sheet");
+  const handle = document.getElementById("sheet-handle");
+  let startY=0, startTranslate=0, dragging=false;
+
+  function getTranslateY(){
+    const t = getComputedStyle(sheet).transform;
+    if(t==="none") return 0;
+    const m = t.match(/matrix\(([^)]+)\)/);
+    if(!m) return 0;
+    return parseFloat(m[1].split(",")[5]);
+  }
+
+  function onStart(y){
+    dragging = true;
+    startY = y;
+    sheet.style.transition = "none";
+    startTranslate = getTranslateY();
+  }
+  function onMove(y){
+    if(!dragging) return;
+    const dy = y - startY;
+    let next = startTranslate + dy;
+    next = Math.max(0, next);
+    sheet.style.transform = `translateY(${next}px)`;
+  }
+  function onEnd(){
+    if(!dragging) return;
+    dragging = false;
+    sheet.style.transition = "";
+    const cur = getTranslateY();
+    const threshold = sheet.getBoundingClientRect().height * 0.35;
+    if(cur < threshold){ sheet.classList.add("expanded"); sheet.style.transform=""; }
+    else { sheet.classList.remove("expanded"); sheet.style.transform=""; }
+  }
+
+  handle.addEventListener("touchstart", e=>onStart(e.touches[0].clientY), {passive:true});
+  handle.addEventListener("touchmove", e=>onMove(e.touches[0].clientY), {passive:true});
+  handle.addEventListener("touchend", onEnd);
+  handle.addEventListener("mousedown", e=>{
+    onStart(e.clientY);
+    const mm = ev=>onMove(ev.clientY);
+    const mu = ()=>{ onEnd(); document.removeEventListener("mousemove", mm); document.removeEventListener("mouseup", mu); };
+    document.addEventListener("mousemove", mm);
+    document.addEventListener("mouseup", mu);
+  });
+  handle.addEventListener("click", ()=>{
+    sheet.classList.toggle("expanded");
+  });
+}
+
+// =========================================================
+//  底部列表渲染
+// =========================================================
+function filteredSpots(){
+  const kw = document.getElementById("search-input").value.trim().toLowerCase();
+  return state.spots.filter(s=>{
+    const catOk = state.activeCat==="all" || s.category===state.activeCat;
+    const kwOk = !kw || (s.name||"").toLowerCase().includes(kw) || (s.address||"").toLowerCase().includes(kw) || (s.note||"").toLowerCase().includes(kw);
+    return catOk && kwOk;
+  });
+}
+
+function renderSheetList(){
+  const list = filteredSpots();
+  document.getElementById("sheet-count").textContent = `${list.length} 个地点`;
+  const box = document.getElementById("sheet-list");
+  box.innerHTML = "";
+  if(list.length===0){
+    box.innerHTML = `<div class="empty-state"><span class="big">🍜</span>还没有收藏的美食点<br/>点击右下角「＋」在地图上添加吧</div>`;
+    return;
+  }
+  list.sort((a,b)=> (b.createdAt||0)-(a.createdAt||0));
+  list.forEach(s=>{
+    const meta = catMeta(s.category);
+    const card = document.createElement("div");
+    card.className = "spot-card";
+    card.innerHTML = `
+      <div class="spot-thumb" style="background:${meta.color}">${meta.emoji}</div>
+      <div class="spot-body">
+        <div class="row1">
+          <div class="sname">${escapeHtml(s.name||"未命名")}</div>
+          <div class="stars">${"★".repeat(s.rating||0)}${"☆".repeat(5-(s.rating||0))}</div>
+        </div>
+        <div class="saddr">📍 ${escapeHtml(s.address||"未填写地址")}</div>
+        ${s.note ? `<div class="snote">${escapeHtml(s.note)}</div>` : ""}
+      </div>
+      <div class="spot-actions">
+        <button title="定位" data-act="locate">🎯</button>
+        <button title="编辑" data-act="edit">✏️</button>
+      </div>
+    `;
+    card.querySelector('[data-act="locate"]').onclick = (e)=>{ e.stopPropagation(); focusSpot(s); };
+    card.querySelector('[data-act="edit"]').onclick = (e)=>{ e.stopPropagation(); openEditSpot(s); };
+    card.onclick = ()=> focusSpot(s);
+    box.appendChild(card);
+  });
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+}
+
+function focusSpot(s){
+  if(state.mapReady && state.provider){
+    state.provider.panTo(s.lng, s.lat, 16);
+    state.provider.openInfo(s);
+  }
+  document.getElementById("sheet").classList.remove("expanded");
+}
+
+// =========================================================
+//  地图抽象层：amapProvider / baiduProvider
+//  对外统一暴露: init(), panTo(lng,lat,zoom), addMarker(spot), removeMarker(id),
+//               clearMarkers(), openInfo(spot), locateMe(cb), geocode(lng,lat,cb),
+//               search(keyword, cb), getCenter() -> {lng,lat}
+// =========================================================
+
+function makeMarkerLabelHtml(spot){
+  const meta = catMeta(spot.category);
+  return `<div style="display:flex;flex-direction:column;align-items:center;">
+    <div style="width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+         background:${meta.color};display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.3);">
+      <span style="transform:rotate(45deg);font-size:15px;">${meta.emoji}</span>
+    </div>
+  </div>`;
+}
+
+// ---------------- 高德地图 Provider ----------------
+function createAmapProvider(key, securityCode){
+  let map=null, AMapNS=null, geocoder=null, placeSearch=null, autoComplete=null, infoWindow=null;
+  let markerObjs = {};
+
+  function loadScript(){
+    return new Promise((resolve,reject)=>{
+      if(window.AMap){ resolve(window.AMap); return; }
+      if(securityCode){
+        window._AMapSecurityConfig = { securityJsCode: securityCode };
+      }
+      const s = document.createElement("script");
+      s.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key)}&plugin=AMap.Geocoder,AMap.PlaceSearch,AMap.AutoComplete,AMap.Geolocation,AMap.ToolBar`;
+      s.onload = ()=> resolve(window.AMap);
+      s.onerror = ()=> reject(new Error("AMap script load failed"));
+      document.head.appendChild(s);
+    });
+  }
+
+  return {
+    name: "amap",
+    async init(container){
+      AMapNS = await loadScript();
+      map = new AMapNS.Map(container, {
+        zoom: 14,
+        center: [116.397428, 39.90923], // 默认北京，定位成功后会自动切换
+        viewMode: "2D",
+        resizeEnable: true,
+      });
+      geocoder = new AMapNS.Geocoder({});
+      placeSearch = new AMapNS.PlaceSearch({ pageSize: 15 });
+      autoComplete = new AMapNS.AutoComplete({});
+      infoWindow = new AMapNS.InfoWindow({ offset: new AMapNS.Pixel(0,-32) });
+
+      map.on("click", (e)=>{
+        if(window.__onMapClick) window.__onMapClick(e.lnglat.getLng(), e.lnglat.getLat());
+      });
+      map.on("moveend", ()=>{
+        if(window.__onMapMoveEnd) window.__onMapMoveEnd();
+      });
+      return map;
+    },
+    getCenter(){
+      const c = map.getCenter();
+      return { lng: c.getLng(), lat: c.getLat() };
+    },
+    panTo(lng,lat,zoom){
+      map.setZoomAndCenter(zoom||map.getZoom(), [lng,lat], false);
+    },
+    locateMe(cb){
+      const geo = new AMapNS.Geolocation({ enableHighAccuracy:true, timeout:8000 });
+      map.addControl(geo);
+      geo.getCurrentPosition((status, result)=>{
+        if(status==="complete"){
+          const lng = result.position.getLng(), lat = result.position.getLat();
+          map.setZoomAndCenter(16, [lng,lat]);
+          cb && cb(true, {lng,lat});
+        } else {
+          cb && cb(false, null);
+        }
+      });
+    },
+    geocode(lng,lat,cb){
+      geocoder.getAddress([lng,lat], (status, result)=>{
+        if(status==="complete" && result.regeocode){
+          cb(result.regeocode.formattedAddress || "");
+        } else cb("");
+      });
+    },
+    search(keyword, cb){
+      if(!keyword){ cb([]); return; }
+      placeSearch.search(keyword, (status, result)=>{
+        if(status==="complete" && result.poiList){
+          const pois = result.poiList.pois.map(p=>({
+            name:p.name, address:(p.address||p.pname+p.cityname+p.adname||""),
+            lng:p.location.getLng(), lat:p.location.getLat()
+          }));
+          cb(pois);
+        } else cb([]);
+      });
+    },
+    addMarker(spot){
+      this.removeMarker(spot.id);
+      const content = makeMarkerLabelHtml(spot);
+      const marker = new AMapNS.Marker({
+        position: [spot.lng, spot.lat],
+        content,
+        anchor:"bottom-center",
+        offset: new AMapNS.Pixel(0,0),
+      });
+      marker.on("click", ()=> this.openInfo(spot));
+      marker.setMap(map);
+      markerObjs[spot.id] = marker;
+    },
+    removeMarker(id){
+      if(markerObjs[id]){ markerObjs[id].setMap(null); delete markerObjs[id]; }
+    },
+    clearMarkers(){
+      Object.values(markerObjs).forEach(m=>m.setMap(null));
+      markerObjs = {};
+    },
+    openInfo(spot){
+      const meta = catMeta(spot.category);
+      infoWindow.setContent(`<div style="font-size:13px;padding:2px 4px;min-width:140px;">
+        <div style="font-weight:600;margin-bottom:2px;">${meta.emoji} ${escapeHtml(spot.name)}</div>
+        <div style="color:#8a7f78;font-size:12px;">${escapeHtml(spot.address||"")}</div>
+        <div style="color:#f2a93b;margin-top:2px;">${"★".repeat(spot.rating||0)}</div>
+      </div>`);
+      infoWindow.open(map, [spot.lng, spot.lat]);
+    },
+    addPickMarker(lng,lat){ /* 用页面居中的 dot 图标模拟，无需地图内 marker */ },
+  };
+}
+
+// ---------------- 百度地图 Provider ----------------
+function createBaiduProvider(ak){
+  let map=null, BMapGLNS=null, geocoder=null, infoWindow=null;
+  let markerObjs = {};
+
+  function loadScript(){
+    return new Promise((resolve,reject)=>{
+      if(window.BMapGL){ resolve(window.BMapGL); return; }
+      window.__baiduCbName = "__baiduMapCb_" + Date.now();
+      window[window.__baiduCbName] = ()=> resolve(window.BMapGL);
+      const s = document.createElement("script");
+      s.src = `https://api.map.baidu.com/api?v=1.0&type=webgl&ak=${encodeURIComponent(ak)}&callback=${window.__baiduCbName}`;
+      s.onerror = ()=> reject(new Error("Baidu map script load failed"));
+      document.head.appendChild(s);
+    });
+  }
+
+  return {
+    name:"baidu",
+    async init(container){
+      BMapGLNS = await loadScript();
+      map = new BMapGLNS.Map(container);
+      map.centerAndZoom(new BMapGLNS.Point(116.404, 39.915), 14);
+      map.enableScrollWheelZoom(true);
+      geocoder = new BMapGLNS.Geocoder();
+      infoWindow = null;
+
+      map.addEventListener("click", (e)=>{
+        if(window.__onMapClick) window.__onMapClick(e.latlng.lng, e.latlng.lat);
+      });
+      map.addEventListener("moveend", ()=>{
+        if(window.__onMapMoveEnd) window.__onMapMoveEnd();
+      });
+      return map;
+    },
+    getCenter(){
+      const c = map.getCenter();
+      return { lng:c.lng, lat:c.lat };
+    },
+    panTo(lng,lat,zoom){
+      map.centerAndZoom(new BMapGLNS.Point(lng,lat), zoom||map.getZoom());
+    },
+    locateMe(cb){
+      const geo = new BMapGLNS.Geolocation();
+      geo.getCurrentPosition(function(r){
+        if(this.getStatus()===0){
+          map.centerAndZoom(r.point, 16);
+          cb && cb(true, {lng:r.point.lng, lat:r.point.lat});
+        } else cb && cb(false,null);
+      });
+    },
+    geocode(lng,lat,cb){
+      geocoder.getLocation(new BMapGLNS.Point(lng,lat), (r)=>{
+        cb(r ? r.address : "");
+      });
+    },
+    search(keyword, cb){
+      if(!keyword){ cb([]); return; }
+      const local = new BMapGLNS.LocalSearch(map, {
+        onSearchComplete:(results)=>{
+          if(!results || results.getCurrentNumPois()===0){ cb([]); return; }
+          const pois=[];
+          for(let i=0;i<results.getCurrentNumPois();i++){
+            const p = results.getPoi(i);
+            pois.push({ name:p.title, address:p.address, lng:p.point.lng, lat:p.point.lat });
+          }
+          cb(pois);
+        }
+      });
+      local.search(keyword);
+    },
+    addMarker(spot){
+      this.removeMarker(spot.id);
+      const meta = catMeta(spot.category);
+      const icon = new BMapGLNS.Icon(
+        "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34"><circle cx="17" cy="17" r="14" fill="${meta.color}" stroke="#fff" stroke-width="2"/></svg>`
+        ), new BMapGLNS.Size(34,34)
+      );
+      const marker = new BMapGLNS.Marker(new BMapGLNS.Point(spot.lng, spot.lat), { icon });
+      marker.addEventListener("click", ()=> this.openInfo(spot));
+      map.addOverlay(marker);
+      markerObjs[spot.id] = marker;
+    },
+    removeMarker(id){
+      if(markerObjs[id]){ map.removeOverlay(markerObjs[id]); delete markerObjs[id]; }
+    },
+    clearMarkers(){
+      Object.values(markerObjs).forEach(m=>map.removeOverlay(m));
+      markerObjs = {};
+    },
+    openInfo(spot){
+      const meta = catMeta(spot.category);
+      const html = `<div style="font-size:13px;min-width:140px;">
+        <div style="font-weight:600;">${meta.emoji} ${escapeHtml(spot.name)}</div>
+        <div style="color:#8a7f78;font-size:12px;">${escapeHtml(spot.address||"")}</div>
+        <div style="color:#f2a93b;">${"★".repeat(spot.rating||0)}</div>
+      </div>`;
+      const iw = new BMapGLNS.InfoWindow(html);
+      map.openInfoWindow(iw, new BMapGLNS.Point(spot.lng, spot.lat));
+    },
+  };
+}
+
+// =========================================================
+//  地图初始化 / 切换服务商
+// =========================================================
+async function initMapIfConfigured(){
+  const s = state.settings;
+  const provider = s.provider || "amap";
+  const container = document.getElementById("map");
+
+  if(provider==="amap" && s.amapKey){
+    document.getElementById("setup-banner").style.display="none";
+    state.provider = createAmapProvider(s.amapKey, s.amapSecurityCode);
+  } else if(provider==="baidu" && s.baiduAk){
+    document.getElementById("setup-banner").style.display="none";
+    state.provider = createBaiduProvider(s.baiduAk);
+  } else {
+    document.getElementById("setup-banner").style.display="flex";
+    state.mapReady = false;
+    return;
+  }
+
+  try{
+    await state.provider.init(container);
+    state.mapReady = true;
+    renderMarkers();
+    // 定位一次把地图挪到用户附近，若拒绝授权则保留默认中心
+    state.provider.locateMe(()=>{});
+  } catch(err){
+    console.error(err);
+    document.getElementById("setup-banner").style.display="flex";
+    document.getElementById("setup-banner").querySelector("h3").textContent = "地图加载失败，请检查密钥是否正确";
+    toast("地图加载失败，请检查 Key / 安全密钥是否正确，或网络是否可用");
+  }
+}
+
+function renderMarkers(){
+  if(!state.mapReady) return;
+  state.provider.clearMarkers();
+  filteredSpots().forEach(s=> state.provider.addMarker(s));
+}
+
+// =========================================================
+//  选点模式（添加 / 修改位置）
+// =========================================================
+function enterPickMode(){
+  state.pickMode = true;
+  document.getElementById("pick-banner").style.display="flex";
+  document.getElementById("pick-center-dot").style.display="block";
+}
+function exitPickMode(){
+  state.pickMode = false;
+  document.getElementById("pick-banner").style.display="none";
+  document.getElementById("pick-center-dot").style.display="none";
+}
+
+window.__onMapClick = function(lng,lat){
+  // 普通点击地图（非选点模式）暂不处理，选点统一用"居中确认"交互，避免手指遮挡误触
+};
+window.__onMapMoveEnd = function(){ /* 可在此做防抖更新地址预览，当前保持轻量 */ };
+
+document.getElementById("btn-add").addEventListener("click", ()=>{
+  if(!state.mapReady){ toast("请先在设置中配置地图密钥"); openSettings(); return; }
+  state.pickEditId = null;
+  enterPickMode();
+});
+
+document.getElementById("pick-cancel").addEventListener("click", exitPickMode);
+document.getElementById("pick-confirm").addEventListener("click", ()=>{
+  const c = state.provider.getCenter();
+  state.pendingLngLat = c;
+  exitPickMode();
+  state.provider.geocode(c.lng, c.lat, (addr)=>{
+    if(state.pickEditId){
+      const spot = state.spots.find(s=>s.id===state.pickEditId);
+      if(spot){ spot.lng=c.lng; spot.lat=c.lat; spot.address = addr || spot.address; }
+      document.getElementById("spot-addr").value = addr || document.getElementById("spot-addr").value;
+      openEditSpot(spot, true);
+    } else {
+      openNewSpotForm(c, addr);
+    }
+  });
+});
+
+document.getElementById("btn-locate").addEventListener("click", ()=>{
+  if(!state.mapReady){ toast("请先在设置中配置地图密钥"); openSettings(); return; }
+  state.provider.locateMe((ok)=>{
+    toast(ok ? "已定位到当前位置" : "定位失败，请检查定位权限");
+  });
+});
+
+// =========================================================
+//  新增 / 编辑 美食点 弹窗
+// =========================================================
+function openModal(id){ document.getElementById(id).classList.add("show"); }
+function closeModal(id){ document.getElementById(id).classList.remove("show"); }
+
+document.querySelectorAll("[data-close]").forEach(btn=>{
+  btn.addEventListener("click", ()=> closeModal(btn.dataset.close));
+});
+
+function setStarsUI(n){
+  const el = document.getElementById("spot-stars");
+  el.dataset.value = n;
+  el.innerHTML = "★★★★★".split("").map((ch,i)=> i<n ? `<span class="on">★</span>` : `<span>☆</span>`).join("");
+}
+document.getElementById("spot-stars").addEventListener("click", (e)=>{
+  const rect = e.currentTarget.getBoundingClientRect();
+  const ratio = (e.clientX - rect.left) / rect.width;
+  const n = Math.max(1, Math.min(5, Math.ceil(ratio*5)));
+  setStarsUI(n);
+});
+
+function selectCatInGrid(key){
+  const wrap = document.getElementById("spot-cat-grid");
+  wrap.dataset.selected = key;
+  [...wrap.children].forEach(x=> x.classList.toggle("active", x.dataset.key===key));
+}
+
+function openNewSpotForm(lngLat, addr){
+  state.editingId = null;
+  document.getElementById("spot-modal-title").textContent = "添加美食点";
+  document.getElementById("spot-name").value = "";
+  document.getElementById("spot-addr").value = addr || "";
+  document.getElementById("spot-note").value = "";
+  setStarsUI(5);
+  selectCatInGrid("snack");
+  document.getElementById("btn-delete-spot").style.display = "none";
+  state.pendingLngLat = lngLat;
+  openModal("modal-spot");
+}
+
+function openEditSpot(spot, keepPendingLngLat){
+  state.editingId = spot.id;
+  document.getElementById("spot-modal-title").textContent = "编辑美食点";
+  document.getElementById("spot-name").value = spot.name || "";
+  document.getElementById("spot-addr").value = spot.address || "";
+  document.getElementById("spot-note").value = spot.note || "";
+  setStarsUI(spot.rating || 5);
+  selectCatInGrid(spot.category || "snack");
+  document.getElementById("btn-delete-spot").style.display = "inline-block";
+  if(!keepPendingLngLat) state.pendingLngLat = { lng:spot.lng, lat:spot.lat };
+  openModal("modal-spot");
+}
+
+document.getElementById("btn-save-spot").addEventListener("click", ()=>{
+  const name = document.getElementById("spot-name").value.trim();
+  if(!name){ toast("请输入名称"); return; }
+  const addr = document.getElementById("spot-addr").value.trim();
+  const note = document.getElementById("spot-note").value.trim();
+  const rating = parseInt(document.getElementById("spot-stars").dataset.value || "5", 10);
+  const cat = document.getElementById("spot-cat-grid").dataset.selected || "other";
+  const lngLat = state.pendingLngLat;
+
+  if(state.editingId){
+    const spot = state.spots.find(s=>s.id===state.editingId);
+    Object.assign(spot, { name, address:addr, note, rating, category:cat });
+    if(lngLat){ spot.lng=lngLat.lng; spot.lat=lngLat.lat; }
+  } else {
+    if(!lngLat){ toast("请先在地图上选点"); return; }
+    state.spots.push({
+      id: "s_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),
+      name, address:addr, note, rating, category:cat,
+      lng:lngLat.lng, lat:lngLat.lat, createdAt: Date.now()
+    });
+  }
+  saveSpots(state.spots);
+  closeModal("modal-spot");
+  renderMarkers();
+  renderSheetList();
+  toast("已保存");
+});
+
+document.getElementById("btn-delete-spot").addEventListener("click", ()=>{
+  if(!state.editingId) return;
+  if(!confirm("确定要删除这个美食点吗？")) return;
+  state.spots = state.spots.filter(s=>s.id!==state.editingId);
+  saveSpots(state.spots);
+  if(state.mapReady) state.provider.removeMarker(state.editingId);
+  closeModal("modal-spot");
+  renderSheetList();
+  toast("已删除");
+});
+
+// 支持从编辑弹窗里重新选点
+document.getElementById("spot-addr").addEventListener("dblclick", ()=>{
+  if(!state.mapReady) return;
+  state.pickEditId = state.editingId;
+  closeModal("modal-spot");
+  enterPickMode();
+});
+
+// =========================================================
+//  搜索框 + 建议列表（支持输入关键字实时搜索 POI）
+// =========================================================
+let searchDebounce=null;
+const searchInput = document.getElementById("search-input");
+const suggestList = document.getElementById("suggest-list");
+const searchClear = document.getElementById("search-clear");
+
+searchInput.addEventListener("input", ()=>{
+  const v = searchInput.value;
+  searchClear.style.display = v ? "block" : "none";
+  renderSheetList();
+  renderMarkers();
+  clearTimeout(searchDebounce);
+  if(!v.trim() || !state.mapReady){ suggestList.style.display="none"; return; }
+  searchDebounce = setTimeout(()=>{
+    state.provider.search(v.trim(), (pois)=>{
+      renderSuggestions(pois);
+    });
+  }, 350);
+});
+
+searchClear.addEventListener("click", ()=>{
+  searchInput.value = "";
+  searchClear.style.display="none";
+  suggestList.style.display="none";
+  renderSheetList();
+  renderMarkers();
+});
+
+function renderSuggestions(pois){
+  if(!pois.length){
+    suggestList.innerHTML = `<div class="suggest-empty">没有找到相关地点</div>`;
+    suggestList.style.display="block";
+    return;
+  }
+  suggestList.innerHTML = "";
+  pois.slice(0,12).forEach(p=>{
+    const item = document.createElement("div");
+    item.className = "suggest-item";
+    item.innerHTML = `<div class="name">${escapeHtml(p.name)}</div><div class="addr">${escapeHtml(p.address||"")}</div>`;
+    item.addEventListener("click", ()=>{
+      suggestList.style.display="none";
+      state.provider.panTo(p.lng, p.lat, 17);
+      openNewSpotForm({lng:p.lng, lat:p.lat}, p.address);
+      document.getElementById("spot-name").value = p.name;
+    });
+    suggestList.appendChild(item);
+  });
+  suggestList.style.display="block";
+}
+
+document.addEventListener("click",(e)=>{
+  if(!e.target.closest(".search-wrap")) suggestList.style.display="none";
+});
+
+// =========================================================
+//  设置弹窗
+// =========================================================
+function openSettings(){
+  const s = state.settings;
+  document.getElementById("set-provider").value = s.provider || "amap";
+  document.getElementById("set-amap-key").value = s.amapKey || "";
+  document.getElementById("set-amap-sec").value = s.amapSecurityCode || "";
+  document.getElementById("set-baidu-ak").value = s.baiduAk || "";
+  toggleProviderFields();
+  openModal("modal-settings");
+}
+function toggleProviderFields(){
+  const p = document.getElementById("set-provider").value;
+  document.getElementById("amap-fields").style.display = p==="amap" ? "block":"none";
+  document.getElementById("baidu-fields").style.display = p==="baidu" ? "block":"none";
+}
+document.getElementById("set-provider").addEventListener("change", toggleProviderFields);
+document.getElementById("btn-settings").addEventListener("click", openSettings);
+document.getElementById("btn-setup-open").addEventListener("click", openSettings);
+
+document.getElementById("btn-save-settings").addEventListener("click", ()=>{
+  const provider = document.getElementById("set-provider").value;
+  state.settings = {
+    provider,
+    amapKey: document.getElementById("set-amap-key").value.trim(),
+    amapSecurityCode: document.getElementById("set-amap-sec").value.trim(),
+    baiduAk: document.getElementById("set-baidu-ak").value.trim(),
+  };
+  saveSettings(state.settings);
+  closeModal("modal-settings");
+  toast("设置已保存，正在加载地图…");
+  // 简单起见：切换服务商时刷新页面以重新加载对应 JS SDK
+  location.reload();
+});
+
+// =========================================================
+//  iOS "添加到主屏幕" 引导
+//  iOS Safari 不支持自动安装弹窗（beforeinstallprompt），
+//  只能手动走 分享 → 添加到主屏幕，这里给出明显的文字引导。
+// =========================================================
+const IOS_BANNER_DISMISS_KEY = "foodmap.iosBannerDismissed.v1";
+
+function isIosDevice(){
+  const ua = window.navigator.userAgent;
+  const isIphoneIpadIpod = /iPad|iPhone|iPod/.test(ua);
+  // iPadOS 13+ 的 UA 会伪装成 Mac，用触控点数量辅助判断
+  const isIpadOS13 = ua.includes("Macintosh") && navigator.maxTouchPoints > 1;
+  return isIphoneIpadIpod || isIpadOS13;
+}
+function isInStandaloneMode(){
+  return (window.navigator.standalone === true) ||
+         (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+}
+function isSafariBrowser(){
+  const ua = window.navigator.userAgent;
+  // 排除 Chrome/Firefox/Edge/第三方 iOS 浏览器内核以及微信内置浏览器等
+  return /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|MQQBrowser|MicroMessenger/.test(ua);
+}
+
+function maybeShowIosInstallBanner(){
+  if(!isIosDevice()) return;
+  if(isInStandaloneMode()) return; // 已经是"添加到主屏幕"打开的，不用再提示
+  if(localStorage.getItem(IOS_BANNER_DISMISS_KEY)) return;
+
+  const banner = document.getElementById("ios-install-banner");
+  if(!isSafariBrowser()){
+    // 微信 / QQ / Chrome for iOS 等无法触发系统分享的"添加到主屏幕"，提示改用 Safari 打开
+    banner.querySelector(".ios-body").innerHTML =
+      "检测到当前不是 Safari 浏览器，iOS 下仅 <b>Safari</b> 支持“添加到主屏幕”安装为 App。请复制链接，在 Safari 中打开后再添加。";
+  }
+  banner.classList.add("show");
+}
+
+document.getElementById("ios-banner-close").addEventListener("click", ()=>{
+  document.getElementById("ios-install-banner").classList.remove("show");
+  localStorage.setItem(IOS_BANNER_DISMISS_KEY, "1");
+});
+
+// =========================================================
+//  初始化
+// =========================================================
+function init(){
+  renderChips();
+  renderCatGrid();
+  selectCatInGrid("snack");
+  initSheetDrag();
+  renderSheetList();
+  initMapIfConfigured();
+  maybeShowIosInstallBanner();
+
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", ()=>{
+      navigator.serviceWorker.register("./service-worker.js").catch(err=>{
+        console.warn("Service worker registration failed:", err);
+      });
+    });
+  }
+}
+init();
+</script>
+</body>
+</html>
