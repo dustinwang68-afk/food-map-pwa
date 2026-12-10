@@ -162,6 +162,36 @@
   .empty-state{text-align:center;color:var(--muted);padding:40px 10px;font-size:13.5px;line-height:1.7;}
   .empty-state .big{font-size:40px;display:block;margin-bottom:6px;}
 
+  .rating-badge{display:flex;align-items:center;gap:5px;flex:none;}
+  .rating-badge .stars{font-size:12px;color:#f2a93b;}
+  .rating-badge .count{font-size:10.5px;color:var(--muted);background:#f3ece6;border-radius:999px;padding:1px 7px;white-space:nowrap;}
+  .no-visit-badge{font-size:10.5px;color:var(--muted);background:#f3ece6;border-radius:999px;padding:2px 8px;flex:none;white-space:nowrap;}
+
+  /* ---------- 美食点详情 / 打卡记录 ---------- */
+  .detail-head-row{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+  .detail-thumb{width:46px;height:46px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;}
+  .detail-meta{flex:1;min-width:0;}
+  .detail-meta .dname{font-size:16px;font-weight:700;}
+  .detail-meta .daddr{font-size:12.5px;color:var(--muted);margin-top:2px;}
+  .detail-actions-row{display:flex;gap:8px;margin-bottom:16px;}
+  .detail-actions-row button{
+    flex:1;border:1px solid var(--border);background:#fff;border-radius:10px;padding:8px;font-size:12.5px;color:var(--text);cursor:pointer;
+  }
+  .detail-actions-row button.danger{color:#d8473a;border-color:#f6d9d5;}
+  .avg-summary{display:flex;align-items:center;justify-content:space-between;background:#fdf6ee;border-radius:12px;padding:10px 12px;margin-bottom:14px;}
+  .avg-summary .big-stars{font-size:18px;color:#f2a93b;}
+  .avg-summary .avg-num{font-size:13px;color:var(--muted);margin-left:6px;}
+  .avg-summary .visit-count{font-size:12.5px;color:var(--muted);}
+  .visit-list-title{font-size:13px;color:var(--muted);margin-bottom:8px;}
+  .visit-item{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fffdfb;}
+  .visit-item .vhead{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .visit-item .vdate{font-size:12.5px;color:var(--muted);white-space:nowrap;}
+  .visit-item .vstars{font-size:13px;color:#f2a93b;}
+  .visit-item .vnote{font-size:13px;color:var(--text);margin-top:6px;line-height:1.5;white-space:pre-wrap;}
+  .visit-item .vactions{display:flex;gap:14px;margin-top:8px;justify-content:flex-end;}
+  .visit-item .vactions button{border:none;background:none;color:var(--muted);font-size:12.5px;cursor:pointer;padding:2px 4px;}
+  .visit-empty{text-align:center;color:var(--muted);font-size:13px;padding:24px 10px;}
+
   /* ---------- Modals ---------- */
   .modal-mask{
     position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:none;align-items:flex-end;justify-content:center;
@@ -326,7 +356,7 @@
   </div>
 </div>
 
-<!-- 新增/编辑美食点弹窗 -->
+<!-- 新增/编辑美食点基本信息弹窗（名称/分类/地址，不含评分备注——评分感受在"打卡记录"里） -->
 <div class="modal-mask" id="modal-spot">
   <div class="modal-box">
     <div class="modal-head"><h3 id="spot-modal-title">添加美食点</h3><button data-close="modal-spot">✕</button></div>
@@ -342,19 +372,67 @@
       <div class="field">
         <label>地址</label>
         <input type="text" id="spot-addr" placeholder="点击地图选点后自动填入，也可手动修改" />
-      </div>
-      <div class="field">
-        <label>评分</label>
-        <div class="star-pick" id="spot-stars" data-value="5">★★★★★</div>
-      </div>
-      <div class="field">
-        <label>备注</label>
-        <textarea id="spot-note" placeholder="推荐菜、人均、停车信息等"></textarea>
+        <p class="hint">双击此输入框可重新在地图上选点</p>
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn danger" id="btn-delete-spot" style="display:none;">删除</button>
+      <button class="btn danger" id="btn-delete-spot" style="display:none;">删除地点</button>
       <button class="btn primary" id="btn-save-spot">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 美食点详情：基本信息 + 打卡记录（评分/感受）列表 -->
+<div class="modal-mask" id="modal-spot-detail">
+  <div class="modal-box">
+    <div class="modal-head"><h3>美食点详情</h3><button data-close="modal-spot-detail">✕</button></div>
+    <div class="modal-body">
+      <div class="detail-head-row">
+        <div class="detail-thumb" id="detail-thumb"></div>
+        <div class="detail-meta">
+          <div class="dname" id="detail-name"></div>
+          <div class="daddr" id="detail-addr"></div>
+        </div>
+      </div>
+      <div class="detail-actions-row">
+        <button id="detail-btn-locate">🎯 定位</button>
+        <button id="detail-btn-edit">✏️ 编辑信息</button>
+        <button class="danger" id="detail-btn-delete">🗑️ 删除地点</button>
+      </div>
+      <div class="avg-summary">
+        <div><span class="big-stars" id="detail-avg-stars">☆☆☆☆☆</span><span class="avg-num" id="detail-avg-num"></span></div>
+        <div class="visit-count" id="detail-visit-count">还没有打卡记录</div>
+      </div>
+      <div class="visit-list-title">打卡记录</div>
+      <div id="detail-visit-list"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn primary" id="btn-add-visit">＋ 添加打卡记录</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新增/编辑 单条打卡记录：日期 + 评分 + 感受 -->
+<div class="modal-mask center" id="modal-visit">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="visit-modal-title">添加打卡记录</h3><button data-close="modal-visit">✕</button></div>
+    <div class="modal-body">
+      <div class="field">
+        <label>日期</label>
+        <input type="date" id="visit-date" />
+      </div>
+      <div class="field">
+        <label>评分</label>
+        <div class="star-pick" id="visit-stars" data-value="5">★★★★★</div>
+      </div>
+      <div class="field">
+        <label>感受</label>
+        <textarea id="visit-note" placeholder="推荐菜、味道、环境、人均、这次吃的感受……"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn danger" id="btn-delete-visit" style="display:none;">删除这条记录</button>
+      <button class="btn primary" id="btn-save-visit">保存</button>
     </div>
   </div>
 </div>
@@ -396,11 +474,46 @@ function catMeta(key){ return CATEGORIES.find(c=>c.key===key) || CATEGORIES[CATE
 
 // ---------- 本地存储 ----------
 function loadSpots(){
-  try { return JSON.parse(localStorage.getItem(STORAGE_SPOTS)) || []; }
-  catch(e){ return []; }
+  let list;
+  try { list = JSON.parse(localStorage.getItem(STORAGE_SPOTS)) || []; }
+  catch(e){ list = []; }
+  // 数据迁移：旧版本每个美食点只有单一 rating/note 字段，
+  // 新版本改为"打卡记录"数组 visits:[{id,date,rating,note,createdAt}]
+  let migrated = false;
+  list.forEach(s=>{
+    if(!Array.isArray(s.visits)){
+      s.visits = [];
+      if(s.rating || s.note){
+        s.visits.push({
+          id: "v_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),
+          date: s.visitDate || new Date(s.createdAt||Date.now()).toISOString().slice(0,10),
+          rating: s.rating || 5,
+          note: s.note || "",
+          createdAt: s.createdAt || Date.now()
+        });
+      }
+      delete s.rating;
+      delete s.note;
+      migrated = true;
+    }
+  });
+  if(migrated) saveSpots(list);
+  return list;
 }
 function saveSpots(list){
   localStorage.setItem(STORAGE_SPOTS, JSON.stringify(list));
+}
+// 计算某个美食点的打卡统计：平均分（四舍五入到 0.5）与打卡次数
+function visitStats(spot){
+  const visits = spot.visits || [];
+  if(!visits.length) return { count:0, avg:0, avgRounded:0 };
+  const sum = visits.reduce((a,v)=>a+(v.rating||0), 0);
+  const avg = sum / visits.length;
+  return { count: visits.length, avg, avgRounded: Math.round(avg*2)/2 };
+}
+function starsHtml(n){
+  const full = Math.max(0, Math.min(5, Math.round(n)));
+  return "★".repeat(full) + "☆".repeat(5 - full);
 }
 function loadSettings(){
   try { return JSON.parse(localStorage.getItem(STORAGE_SETTINGS)) || {}; }
@@ -527,7 +640,8 @@ function filteredSpots(){
   const kw = document.getElementById("search-input").value.trim().toLowerCase();
   return state.spots.filter(s=>{
     const catOk = state.activeCat==="all" || s.category===state.activeCat;
-    const kwOk = !kw || (s.name||"").toLowerCase().includes(kw) || (s.address||"").toLowerCase().includes(kw) || (s.note||"").toLowerCase().includes(kw);
+    const visitNotes = (s.visits||[]).map(v=>v.note||"").join(" ").toLowerCase();
+    const kwOk = !kw || (s.name||"").toLowerCase().includes(kw) || (s.address||"").toLowerCase().includes(kw) || visitNotes.includes(kw);
     return catOk && kwOk;
   });
 }
@@ -544,6 +658,8 @@ function renderSheetList(){
   list.sort((a,b)=> (b.createdAt||0)-(a.createdAt||0));
   list.forEach(s=>{
     const meta = catMeta(s.category);
+    const stats = visitStats(s);
+    const lastVisit = (s.visits||[]).slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0];
     const card = document.createElement("div");
     card.className = "spot-card";
     card.innerHTML = `
@@ -551,19 +667,24 @@ function renderSheetList(){
       <div class="spot-body">
         <div class="row1">
           <div class="sname">${escapeHtml(s.name||"未命名")}</div>
-          <div class="stars">${"★".repeat(s.rating||0)}${"☆".repeat(5-(s.rating||0))}</div>
+          ${stats.count ? `
+            <div class="rating-badge">
+              <span class="stars">${starsHtml(stats.avgRounded)}</span>
+              <span class="count">打卡${stats.count}次</span>
+            </div>
+          ` : `<span class="no-visit-badge">还没去过</span>`}
         </div>
         <div class="saddr">📍 ${escapeHtml(s.address||"未填写地址")}</div>
-        ${s.note ? `<div class="snote">${escapeHtml(s.note)}</div>` : ""}
+        ${lastVisit && lastVisit.note ? `<div class="snote">💬 ${escapeHtml(lastVisit.note)}</div>` : ""}
       </div>
       <div class="spot-actions">
         <button title="定位" data-act="locate">🎯</button>
-        <button title="编辑" data-act="edit">✏️</button>
+        <button title="添加打卡记录" data-act="visit">📝</button>
       </div>
     `;
     card.querySelector('[data-act="locate"]').onclick = (e)=>{ e.stopPropagation(); focusSpot(s); };
-    card.querySelector('[data-act="edit"]').onclick = (e)=>{ e.stopPropagation(); openEditSpot(s); };
-    card.onclick = ()=> focusSpot(s);
+    card.querySelector('[data-act="visit"]').onclick = (e)=>{ e.stopPropagation(); openVisitForm(s, null); };
+    card.onclick = ()=> openSpotDetail(s);
     box.appendChild(card);
   });
 }
@@ -700,10 +821,14 @@ function createAmapProvider(key, securityCode){
     },
     openInfo(spot){
       const meta = catMeta(spot.category);
+      const stats = visitStats(spot);
+      const ratingLine = stats.count
+        ? `<span style="color:#f2a93b;">${starsHtml(stats.avgRounded)}</span> <span style="color:#8a7f78;">打卡${stats.count}次</span>`
+        : `<span style="color:#8a7f78;">还没去过</span>`;
       infoWindow.setContent(`<div style="font-size:13px;padding:2px 4px;min-width:140px;">
         <div style="font-weight:600;margin-bottom:2px;">${meta.emoji} ${escapeHtml(spot.name)}</div>
         <div style="color:#8a7f78;font-size:12px;">${escapeHtml(spot.address||"")}</div>
-        <div style="color:#f2a93b;margin-top:2px;">${"★".repeat(spot.rating||0)}</div>
+        <div style="margin-top:2px;">${ratingLine}</div>
       </div>`);
       infoWindow.open(map, [spot.lng, spot.lat]);
     },
@@ -804,10 +929,14 @@ function createBaiduProvider(ak){
     },
     openInfo(spot){
       const meta = catMeta(spot.category);
+      const stats = visitStats(spot);
+      const ratingLine = stats.count
+        ? `<span style="color:#f2a93b;">${starsHtml(stats.avgRounded)}</span> <span style="color:#8a7f78;">打卡${stats.count}次</span>`
+        : `<span style="color:#8a7f78;">还没去过</span>`;
       const html = `<div style="font-size:13px;min-width:140px;">
         <div style="font-weight:600;">${meta.emoji} ${escapeHtml(spot.name)}</div>
         <div style="color:#8a7f78;font-size:12px;">${escapeHtml(spot.address||"")}</div>
-        <div style="color:#f2a93b;">${"★".repeat(spot.rating||0)}</div>
+        <div>${ratingLine}</div>
       </div>`;
       const iw = new BMapGLNS.InfoWindow(html);
       map.openInfoWindow(iw, new BMapGLNS.Point(spot.lng, spot.lat));
@@ -914,17 +1043,21 @@ document.querySelectorAll("[data-close]").forEach(btn=>{
   btn.addEventListener("click", ()=> closeModal(btn.dataset.close));
 });
 
-function setStarsUI(n){
-  const el = document.getElementById("spot-stars");
+// 通用的"点击打星"交互，供 spot 和 visit 两套星级选择器共用
+function setStarsUIFor(elId, n){
+  const el = document.getElementById(elId);
   el.dataset.value = n;
   el.innerHTML = "★★★★★".split("").map((ch,i)=> i<n ? `<span class="on">★</span>` : `<span>☆</span>`).join("");
 }
-document.getElementById("spot-stars").addEventListener("click", (e)=>{
-  const rect = e.currentTarget.getBoundingClientRect();
-  const ratio = (e.clientX - rect.left) / rect.width;
-  const n = Math.max(1, Math.min(5, Math.ceil(ratio*5)));
-  setStarsUI(n);
-});
+function bindStarPick(elId){
+  document.getElementById(elId).addEventListener("click", (e)=>{
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = (e.clientX - rect.left) / rect.width;
+    const n = Math.max(1, Math.min(5, Math.ceil(ratio*5)));
+    setStarsUIFor(elId, n);
+  });
+}
+bindStarPick("visit-stars");
 
 function selectCatInGrid(key){
   const wrap = document.getElementById("spot-cat-grid");
@@ -932,29 +1065,31 @@ function selectCatInGrid(key){
   [...wrap.children].forEach(x=> x.classList.toggle("active", x.dataset.key===key));
 }
 
-function openNewSpotForm(lngLat, addr){
+// 新建基本信息表单后，是否要在保存成功后紧接着弹出"添加打卡记录"（例如从搜索结果里选中一个店）
+let pendingOpenVisitAfterSave = false;
+
+function openNewSpotForm(lngLat, addr, opts){
   state.editingId = null;
   document.getElementById("spot-modal-title").textContent = "添加美食点";
   document.getElementById("spot-name").value = "";
   document.getElementById("spot-addr").value = addr || "";
-  document.getElementById("spot-note").value = "";
-  setStarsUI(5);
   selectCatInGrid("snack");
   document.getElementById("btn-delete-spot").style.display = "none";
   state.pendingLngLat = lngLat;
+  pendingOpenVisitAfterSave = !!(opts && opts.thenAddVisit);
   openModal("modal-spot");
 }
 
 function openEditSpot(spot, keepPendingLngLat){
   state.editingId = spot.id;
-  document.getElementById("spot-modal-title").textContent = "编辑美食点";
+  document.getElementById("spot-modal-title").textContent = "编辑美食点信息";
   document.getElementById("spot-name").value = spot.name || "";
   document.getElementById("spot-addr").value = spot.address || "";
-  document.getElementById("spot-note").value = spot.note || "";
-  setStarsUI(spot.rating || 5);
   selectCatInGrid(spot.category || "snack");
   document.getElementById("btn-delete-spot").style.display = "inline-block";
   if(!keepPendingLngLat) state.pendingLngLat = { lng:spot.lng, lat:spot.lat };
+  pendingOpenVisitAfterSave = false;
+  closeModal("modal-spot-detail"); // 避免详情弹窗（DOM 顺序在后）盖住编辑表单
   openModal("modal-spot");
 }
 
@@ -962,39 +1097,189 @@ document.getElementById("btn-save-spot").addEventListener("click", ()=>{
   const name = document.getElementById("spot-name").value.trim();
   if(!name){ toast("请输入名称"); return; }
   const addr = document.getElementById("spot-addr").value.trim();
-  const note = document.getElementById("spot-note").value.trim();
-  const rating = parseInt(document.getElementById("spot-stars").dataset.value || "5", 10);
   const cat = document.getElementById("spot-cat-grid").dataset.selected || "other";
   const lngLat = state.pendingLngLat;
+  let savedSpot = null;
 
   if(state.editingId){
     const spot = state.spots.find(s=>s.id===state.editingId);
-    Object.assign(spot, { name, address:addr, note, rating, category:cat });
+    Object.assign(spot, { name, address:addr, category:cat });
     if(lngLat){ spot.lng=lngLat.lng; spot.lat=lngLat.lat; }
+    savedSpot = spot;
   } else {
     if(!lngLat){ toast("请先在地图上选点"); return; }
-    state.spots.push({
+    savedSpot = {
       id: "s_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),
-      name, address:addr, note, rating, category:cat,
-      lng:lngLat.lng, lat:lngLat.lat, createdAt: Date.now()
-    });
+      name, address:addr, category:cat,
+      lng:lngLat.lng, lat:lngLat.lat, createdAt: Date.now(), visits: []
+    };
+    state.spots.push(savedSpot);
   }
   saveSpots(state.spots);
   closeModal("modal-spot");
   renderMarkers();
   renderSheetList();
-  toast("已保存");
+  if(pendingOpenVisitAfterSave){
+    pendingOpenVisitAfterSave = false;
+    toast("地点已保存，继续填写打卡记录吧");
+    openVisitForm(savedSpot, null);
+  } else {
+    toast("已保存");
+  }
 });
 
 document.getElementById("btn-delete-spot").addEventListener("click", ()=>{
   if(!state.editingId) return;
-  if(!confirm("确定要删除这个美食点吗？")) return;
+  if(!confirm("确定要删除这个美食点吗？其下所有打卡记录也会一并删除。")) return;
   state.spots = state.spots.filter(s=>s.id!==state.editingId);
   saveSpots(state.spots);
   if(state.mapReady) state.provider.removeMarker(state.editingId);
   closeModal("modal-spot");
+  closeModal("modal-spot-detail");
   renderSheetList();
   toast("已删除");
+});
+
+// =========================================================
+//  美食点详情（展示 + 管理打卡记录）
+// =========================================================
+let detailSpotId = null;
+
+function openSpotDetail(spot){
+  detailSpotId = spot.id;
+  renderSpotDetail();
+  openModal("modal-spot-detail");
+}
+
+function renderSpotDetail(){
+  const spot = state.spots.find(s=>s.id===detailSpotId);
+  if(!spot){ closeModal("modal-spot-detail"); return; }
+  const meta = catMeta(spot.category);
+  document.getElementById("detail-thumb").style.background = meta.color;
+  document.getElementById("detail-thumb").textContent = meta.emoji;
+  document.getElementById("detail-name").textContent = spot.name || "未命名";
+  document.getElementById("detail-addr").textContent = "📍 " + (spot.address || "未填写地址");
+
+  const stats = visitStats(spot);
+  document.getElementById("detail-avg-stars").textContent = stats.count ? starsHtml(stats.avgRounded) : "☆☆☆☆☆";
+  document.getElementById("detail-avg-num").textContent = stats.count ? `${stats.avg.toFixed(1)} 分` : "";
+  document.getElementById("detail-visit-count").textContent = stats.count ? `共打卡 ${stats.count} 次` : "还没有打卡记录";
+
+  const listEl = document.getElementById("detail-visit-list");
+  const visits = (spot.visits||[]).slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"") || (b.createdAt||0)-(a.createdAt||0));
+  if(!visits.length){
+    listEl.innerHTML = `<div class="visit-empty">还没有打卡记录，点下面"添加打卡记录"写下第一次体验吧</div>`;
+  } else {
+    listEl.innerHTML = visits.map(v=>`
+      <div class="visit-item" data-vid="${v.id}">
+        <div class="vhead">
+          <span class="vdate">📅 ${escapeHtml(v.date||"")}</span>
+          <span class="vstars">${starsHtml(v.rating||0)}</span>
+        </div>
+        ${v.note ? `<div class="vnote">${escapeHtml(v.note)}</div>` : ""}
+        <div class="vactions">
+          <button data-vact="edit">✏️ 编辑</button>
+          <button data-vact="delete">🗑️ 删除</button>
+        </div>
+      </div>
+    `).join("");
+    listEl.querySelectorAll(".visit-item").forEach(item=>{
+      const vid = item.dataset.vid;
+      item.querySelector('[data-vact="edit"]').onclick = ()=>{
+        const v = spot.visits.find(x=>x.id===vid);
+        openVisitForm(spot, v);
+      };
+      item.querySelector('[data-vact="delete"]').onclick = ()=>{
+        if(!confirm("确定要删除这条打卡记录吗？")) return;
+        spot.visits = spot.visits.filter(x=>x.id!==vid);
+        saveSpots(state.spots);
+        renderSpotDetail();
+        renderSheetList();
+        renderMarkers();
+        toast("已删除打卡记录");
+      };
+    });
+  }
+}
+
+document.getElementById("detail-btn-locate").addEventListener("click", ()=>{
+  const spot = state.spots.find(s=>s.id===detailSpotId);
+  if(spot) focusSpot(spot);
+});
+document.getElementById("detail-btn-edit").addEventListener("click", ()=>{
+  const spot = state.spots.find(s=>s.id===detailSpotId);
+  if(spot) openEditSpot(spot);
+});
+document.getElementById("detail-btn-delete").addEventListener("click", ()=>{
+  const spot = state.spots.find(s=>s.id===detailSpotId);
+  if(!spot) return;
+  if(!confirm("确定要删除这个美食点吗？其下所有打卡记录也会一并删除。")) return;
+  state.spots = state.spots.filter(s=>s.id!==spot.id);
+  saveSpots(state.spots);
+  if(state.mapReady) state.provider.removeMarker(spot.id);
+  closeModal("modal-spot-detail");
+  renderSheetList();
+  renderMarkers();
+  toast("已删除");
+});
+document.getElementById("btn-add-visit").addEventListener("click", ()=>{
+  const spot = state.spots.find(s=>s.id===detailSpotId);
+  if(spot) openVisitForm(spot, null);
+});
+
+// =========================================================
+//  新增 / 编辑 单条打卡记录
+// =========================================================
+let visitCtx = { spotId:null, visitId:null };
+
+function openVisitForm(spot, visit){
+  visitCtx.spotId = spot.id;
+  visitCtx.visitId = visit ? visit.id : null;
+  document.getElementById("visit-modal-title").textContent = visit ? "编辑打卡记录" : "添加打卡记录";
+  document.getElementById("visit-date").value = visit ? visit.date : new Date().toISOString().slice(0,10);
+  setStarsUIFor("visit-stars", visit ? (visit.rating||5) : 5);
+  document.getElementById("visit-note").value = visit ? (visit.note||"") : "";
+  document.getElementById("btn-delete-visit").style.display = visit ? "inline-block" : "none";
+  openModal("modal-visit");
+}
+
+document.getElementById("btn-save-visit").addEventListener("click", ()=>{
+  const spot = state.spots.find(s=>s.id===visitCtx.spotId);
+  if(!spot){ closeModal("modal-visit"); return; }
+  const date = document.getElementById("visit-date").value || new Date().toISOString().slice(0,10);
+  const rating = parseInt(document.getElementById("visit-stars").dataset.value || "5", 10);
+  const note = document.getElementById("visit-note").value.trim();
+
+  if(!Array.isArray(spot.visits)) spot.visits = [];
+  if(visitCtx.visitId){
+    const v = spot.visits.find(x=>x.id===visitCtx.visitId);
+    if(v) Object.assign(v, { date, rating, note });
+  } else {
+    spot.visits.push({
+      id: "v_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),
+      date, rating, note, createdAt: Date.now()
+    });
+  }
+  saveSpots(state.spots);
+  closeModal("modal-visit");
+  // 若详情弹窗正开着这个地点，刷新它
+  if(detailSpotId===spot.id) renderSpotDetail();
+  renderSheetList();
+  renderMarkers();
+  toast("打卡记录已保存");
+});
+
+document.getElementById("btn-delete-visit").addEventListener("click", ()=>{
+  const spot = state.spots.find(s=>s.id===visitCtx.spotId);
+  if(!spot || !visitCtx.visitId) return;
+  if(!confirm("确定要删除这条打卡记录吗？")) return;
+  spot.visits = (spot.visits||[]).filter(x=>x.id!==visitCtx.visitId);
+  saveSpots(state.spots);
+  closeModal("modal-visit");
+  if(detailSpotId===spot.id) renderSpotDetail();
+  renderSheetList();
+  renderMarkers();
+  toast("已删除打卡记录");
 });
 
 // 支持从编辑弹窗里重新选点
@@ -1049,7 +1334,7 @@ function renderSuggestions(pois){
     item.addEventListener("click", ()=>{
       suggestList.style.display="none";
       state.provider.panTo(p.lng, p.lat, 17);
-      openNewSpotForm({lng:p.lng, lat:p.lat}, p.address);
+      openNewSpotForm({lng:p.lng, lat:p.lat}, p.address, { thenAddVisit:true });
       document.getElementById("spot-name").value = p.name;
     });
     suggestList.appendChild(item);
