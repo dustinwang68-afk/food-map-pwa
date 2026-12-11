@@ -126,13 +126,13 @@
 
   /* ---------- Bottom sheet ---------- */
   #sheet{
-    position:relative;z-index:28;background:var(--card);border-radius:20px 20px 0 0;
+    position:fixed;left:0;right:0;bottom:0;z-index:28;background:var(--card);border-radius:20px 20px 0 0;
     box-shadow:0 -4px 20px rgba(0,0,0,.12);
     touch-action:none;
     display:flex;flex-direction:column;
+    height:78vh; /* 固定高度而非 max-height：否则内容少时 flex:1 的列表无法撑满/滚动 */
     transform:translateY(calc(100% - 92px - var(--safe-bottom)));
     transition:transform .25s cubic-bezier(.22,.9,.4,1);
-    max-height:78vh;
   }
   #sheet.expanded{transform:translateY(0);}
   #sheet .handle-area{padding:10px 16px 6px;cursor:grab;flex:none;}
