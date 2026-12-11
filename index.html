@@ -348,6 +348,11 @@
           <p class="hint">申请地址：<a class="link" href="https://lbsyun.baidu.com" target="_blank">lbsyun.baidu.com</a>。选择此项后保存，刷新页面将改为加载百度地图 JS API。</p>
         </div>
       </div>
+      <div class="field" style="border-top:1px solid var(--border);padding-top:14px;margin-top:4px;">
+        <label>预置数据</label>
+        <button type="button" class="btn ghost" id="btn-import-seed" style="width:100%;">🥢 一键导入苏州热门美食点（20家）</button>
+        <p class="hint">包含 10 家苏州老字号/人气餐厅 + 10 家人气咖啡馆，地点坐标为大致位置，建议去过后在详情页里双击地址重新选点以提高精度。重复点击不会导入重复数据。</p>
+      </div>
     </div>
     <div class="modal-foot">
       <button class="btn ghost" data-close="modal-settings">取消</button>
@@ -465,6 +470,7 @@ const CATEGORIES = [
   { key: "hotpot",  label: "火锅", emoji: "🍲", color: "#e8463c" },
   { key: "bbq",     label: "烧烤", emoji: "🍢", color: "#b2562f" },
   { key: "noodle",  label: "面食", emoji: "🍜", color: "#d98c2b" },
+  { key: "jiangzhe",label: "苏帮菜", emoji: "🥢", color: "#a0522d" },
   { key: "dessert", label: "甜品", emoji: "🍰", color: "#e0629a" },
   { key: "cafe",    label: "咖啡饮品", emoji: "☕", color: "#6b4a3a" },
   { key: "other",   label: "其他", emoji: "📍", color: "#5b8a72" },
@@ -515,6 +521,66 @@ function starsHtml(n){
   const full = Math.max(0, Math.min(5, Math.round(n)));
   return "★".repeat(full) + "☆".repeat(5 - full);
 }
+
+// =========================================================
+//  预置数据：苏州热门美食点（10 家老字号/人气餐厅 + 10 家人气咖啡馆）
+//  坐标为按地标大致估算的位置（非精确地理编码），仅供快速预览使用；
+//  建议实际去过后，在详情页双击地址栏重新在地图上选点，精度会更高。
+//  信息参考自公开的老字号/点评资料，门店、营业情况可能随时间变化。
+// =========================================================
+const SEED_SUZHOU_SPOTS = [
+  // ---- 苏帮菜 / 老字号餐厅 ----
+  { name:"松鹤楼(太监弄总店)",       category:"jiangzhe", address:"姑苏区太监弄72号",             lng:120.6254, lat:31.3046 },
+  { name:"得月楼(太监弄总店)",       category:"jiangzhe", address:"姑苏区太监弄43号",             lng:120.6249, lat:31.3044 },
+  { name:"陆稿荐(观前街总店)",       category:"jiangzhe", address:"姑苏区观前街8号",              lng:120.6244, lat:31.3051 },
+  { name:"新聚丰(太监弄店)",         category:"jiangzhe", address:"姑苏区太监弄附近",             lng:120.6256, lat:31.3045 },
+  { name:"松鹤楼(山塘街店)",         category:"jiangzhe", address:"姑苏区山塘街",                 lng:120.6165, lat:31.3172 },
+  { name:"老苏州·苏州菜·松鼠桂鱼(平江路店)", category:"jiangzhe", address:"姑苏区白塔东路279号",   lng:120.6311, lat:31.3103 },
+  { name:"洋洋中餐馆(新光天地店)",   category:"jiangzhe", address:"工业园区苏州大道东456号新光天地6层", lng:120.6826, lat:31.3168 },
+  { name:"苏州W酒店·苏滟中餐厅",     category:"jiangzhe", address:"工业园区金鸡湖西·苏州中心附近", lng:120.6886, lat:31.3156 },
+  { name:"哑巴生煎(临顿路店)",       category:"snack",    address:"姑苏区临顿路",                 lng:120.6271, lat:31.3063 },
+  { name:"同得兴面馆(总店)",         category:"noodle",   address:"姑苏区老城区（枫镇大肉面、白汤焖肉面）", lng:120.6280, lat:31.3020 },
+  // ---- 人气咖啡馆 ----
+  { name:"啡舍",                     category:"cafe", address:"姑苏区十全街/盘门风景区附近",     lng:120.6283, lat:31.2989 },
+  { name:"猫腻·猫咖·撸猫馆",         category:"cafe", address:"姑苏区观前街/平江路附近",         lng:120.6290, lat:31.3075 },
+  { name:"ROC COFFEE",               category:"cafe", address:"姑苏区观前街/平江路附近",         lng:120.6295, lat:31.3080 },
+  { name:"Peet's皮爷咖啡(圆融时代广场店)", category:"cafe", address:"工业园区金鸡湖东·诚品书店附近", lng:120.7050, lat:31.3185 },
+  { name:"金鸡湖大酒店大堂吧",       category:"cafe", address:"工业园区金鸡湖西·苏州中心附近",   lng:120.6895, lat:31.3160 },
+  { name:"苏州新城花园酒店莱茵咖啡厅", category:"cafe", address:"苏州新区·寒山寺附近",           lng:120.5395, lat:31.3125 },
+  { name:"苏逅咖啡(石湖店)",         category:"cafe", address:"吴中区石湖上方山景区附近",         lng:120.6103, lat:31.2459 },
+  { name:"So Cafe",                  category:"cafe", address:"姑苏区三阳广场/火车站地区附近",     lng:120.6230, lat:31.3100 },
+  { name:"代数学家algebraist(盛博广场星天地店)", category:"cafe", address:"姑苏区火车站地区附近",   lng:120.6198, lat:31.3195 },
+  { name:"河岸咖啡(新区店)",         category:"cafe", address:"高新区·梅里古镇附近",             lng:120.5445, lat:31.3184 },
+];
+
+function importSeedSpots(){
+  const existingNames = new Set(state.spots.map(s=>s.name));
+  let added = 0, skipped = 0;
+  SEED_SUZHOU_SPOTS.forEach((seed, i)=>{
+    if(existingNames.has(seed.name)){ skipped++; return; }
+    state.spots.push({
+      id: "s_seed_"+Date.now()+"_"+i+"_"+Math.random().toString(36).slice(2,6),
+      name: seed.name,
+      address: seed.address,
+      category: seed.category,
+      lng: seed.lng, lat: seed.lat,
+      createdAt: Date.now(),
+      visits: []
+    });
+    added++;
+  });
+  if(added>0) saveSpots(state.spots);
+  renderMarkers();
+  renderSheetList();
+  if(added>0 && skipped>0) toast(`已导入 ${added} 家新地点，${skipped} 家已存在已跳过`);
+  else if(added>0) toast(`已导入 ${added} 家苏州热门美食点`);
+  else toast("这些地点已经全部导入过了");
+}
+
+document.getElementById("btn-import-seed").addEventListener("click", ()=>{
+  importSeedSpots();
+});
+
 function loadSettings(){
   try { return JSON.parse(localStorage.getItem(STORAGE_SETTINGS)) || {}; }
   catch(e){ return {}; }
@@ -652,7 +718,14 @@ function renderSheetList(){
   const box = document.getElementById("sheet-list");
   box.innerHTML = "";
   if(list.length===0){
-    box.innerHTML = `<div class="empty-state"><span class="big">🍜</span>还没有收藏的美食点<br/>点击右下角「＋」在地图上添加吧</div>`;
+    if(state.spots.length===0){
+      box.innerHTML = `<div class="empty-state"><span class="big">🍜</span>还没有收藏的美食点<br/>点击右下角「＋」在地图上添加，或者
+        <button class="btn ghost" id="btn-import-seed-inline" style="margin-top:10px;">🥢 一键导入苏州热门20家</button>
+      </div>`;
+      document.getElementById("btn-import-seed-inline").onclick = importSeedSpots;
+    } else {
+      box.innerHTML = `<div class="empty-state"><span class="big">🔍</span>没有符合筛选条件的美食点</div>`;
+    }
     return;
   }
   list.sort((a,b)=> (b.createdAt||0)-(a.createdAt||0));
